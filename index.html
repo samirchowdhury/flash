@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Flash</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <div class="rotate-gate" role="status" aria-live="polite">
+      <div>
+        <h2>Rotate to Play</h2>
+        <p>Flash is laid out like a card table on mobile. Turn your phone sideways for the best view.</p>
+      </div>
+    </div>
+
+    <main class="shell">
+      <header class="title-bar">
+        <div>
+          <h1>Flash</h1>
+        </div>
+        <div class="title-actions">
+          <button id="rules-button" class="button" type="button">Rules</button>
+          <button id="new-hand" class="button" type="button">New Hand</button>
+        </div>
+      </header>
+
+      <section class="table" aria-label="Flash game table">
+        <div id="players" class="players"></div>
+        <aside class="status-panel">
+          <div class="readouts">
+            <div>
+              <span>Pot</span>
+              <strong id="pot">0</strong>
+            </div>
+            <div>
+              <span>Stake</span>
+              <strong id="stake">0</strong>
+            </div>
+            <div>
+              <span>Turn</span>
+              <strong id="turn">-</strong>
+            </div>
+          </div>
+          <div id="actions" class="actions"></div>
+          <div class="coach">
+            <div class="coach-header">
+              <button id="coach-prev" class="coach-nav" type="button" aria-label="Previous coach tip">‹</button>
+              <span id="coach-title">Coach</span>
+              <button id="coach-next" class="coach-nav" type="button" aria-label="Next coach tip">›</button>
+            </div>
+            <p id="coach">-</p>
+          </div>
+          <div id="log" class="log" aria-live="polite"></div>
+        </aside>
+      </section>
+    </main>
+
+    <dialog id="rules-dialog" class="rules-dialog" aria-labelledby="rules-title">
+      <form method="dialog">
+        <div class="dialog-title">
+          <h2 id="rules-title">Flash Rules</h2>
+          <button class="button" value="close" type="submit">Close</button>
+        </div>
+        <section class="rules-card">
+          <div class="rules-pager">
+            <button id="rules-prev" class="coach-nav" type="button" aria-label="Previous rules page">‹</button>
+            <h3 id="rules-page-title">Basics</h3>
+            <button id="rules-next" class="coach-nav" type="button" aria-label="Next rules page">›</button>
+          </div>
+          <p id="rules-page-body"></p>
+          <ol id="rules-page-list"></ol>
+        </section>
+      </form>
+    </dialog>
+
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>

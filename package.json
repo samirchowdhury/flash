@@ -1,0 +1,10 @@
+{
+  "name": "flash",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node tools/static-server.mjs",
+    "test": "node --test"
+  }
+}
