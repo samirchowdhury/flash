@@ -40,21 +40,6 @@ A hand ends when all but one player fold, or when exactly two players remain and
 
 Optional variants such as sideshow/compromise are not included.
 
-## GitHub Pages
-
-This repo can be published directly with GitHub Pages because it is static.
-
-1. Create the public repository at `samirchowdhury/flash`.
-2. Push the `main` branch.
-3. In GitHub, open **Settings -> Pages**.
-4. Set the source to **Deploy from a branch**, choose `main`, and choose `/ (root)`.
-
-The site will be available at:
-
-```text
-https://samirchowdhury.github.io/flash/
-```
-
 ## Development
 
 - Use plain JavaScript, CSS, and generated SVG assets.
