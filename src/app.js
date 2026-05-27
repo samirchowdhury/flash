@@ -2,6 +2,7 @@ import { cardName, createSeededRng, formatCard } from "./cards.js";
 import { HAND_CATEGORIES, evaluateHand } from "./hands.js";
 import { DEFAULT_STACK, applyAction, DEFAULT_PLAYERS, legalActions, newHand, observationFor } from "./game.js";
 import { makeSimpleBotPolicy } from "./policies.js";
+import { latestActionAnalysisText, payoutText, terminalCoachWinnerMessage, terminalWinnerMessage, winnerText } from "./ui-text.js";
 
 const HUMAN_ID = "p0";
 const INITIAL_STACK = DEFAULT_STACK;
@@ -225,7 +226,7 @@ function renderActions(observation) {
   const suggestedKey = actionKeyFor(suggestedAction(observation, currentHumanActions));
 
   if (observation.terminal) {
-    elements.actions.innerHTML = `<div class="message">${escapeHtml(winnerText(observation) || "Someone")} ${observation.winnerIds?.length > 1 ? "win the pots" : "wins the pot"}.</div>`;
+    elements.actions.innerHTML = `<div class="message">${escapeHtml(terminalWinnerMessage(observation) || "Someone wins the pot.")}</div>`;
     return;
   }
 
@@ -320,7 +321,7 @@ function buildCoachAdvice(observation) {
   const latest = observation.history.at(-1);
 
   if (observation.terminal) {
-    items.push(`${winnerText(observation) || "The winner"} took the pot${observation.showdown?.pots?.length > 1 ? "s" : ""} and added the winnings to their stack. Start a new hand to rotate the dealer.`);
+    items.push(terminalCoachWinnerMessage(observation));
     items.push(terminalAnalysis());
     items.push("A hand can end by folds, by a paid show when exactly two active players remain, or by an all-in showdown when no further betting is possible.");
     return compactAdvice(items);
@@ -462,27 +463,7 @@ function actionCostDetail(observation, actions) {
 }
 
 function latestActionAnalysis(entry) {
-  if (!entry) {
-    return "";
-  }
-
-  if (entry.action.type === "bet") {
-    return `${entry.message} That changed the pressure point for the table: future legal bets are based on the current stake.`;
-  }
-
-  if (entry.action.type === "look") {
-    return `${entry.message} Seen players know their cards, but their legal bets are more expensive.`;
-  }
-
-  if (entry.action.type === "fold") {
-    return `${entry.message} Every fold moves the hand closer to a heads-up show or an uncontested pot.`;
-  }
-
-  if (entry.action.type === "all-in") {
-    return `${entry.message} They stay in for covered pot layers, but the remaining live players can still create side pots.`;
-  }
-
-  return entry.message;
+  return latestActionAnalysisText(entry);
 }
 
 function terminalAnalysis() {
@@ -496,7 +477,7 @@ function terminalAnalysis() {
   });
   const payouts = state.showdown.payouts?.map((payout) => {
     const player = state.players.find((candidate) => candidate.id === payout.playerId);
-    return `${player?.name ?? payout.playerId} wins ${payout.amount}`;
+    return payoutText(player?.name ?? payout.playerId, payout.amount);
   });
 
   if (payouts?.length) {
@@ -507,19 +488,6 @@ function terminalAnalysis() {
   const tieNote = state.showdown.isTie ? " Equal hands go to the player who did not pay for the show." : "";
 
   return `Show result: ${hands.join(" vs ")}.${tieNote}`;
-}
-
-function winnerText(observation) {
-  const winnerIds = observation.winnerIds?.length ? observation.winnerIds : observation.winnerId ? [observation.winnerId] : [];
-  const names = winnerIds
-    .map((playerId) => observation.players.find((player) => player.id === playerId)?.name)
-    .filter(Boolean);
-
-  if (names.length <= 1) {
-    return names[0] ?? "";
-  }
-
-  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
 function syncPlayersFromState() {
