@@ -188,6 +188,10 @@ input {
   opacity: 0.66;
 }
 
+.player.all-in:not(.winner) {
+  outline: 3px dashed var(--gold);
+}
+
 .player.winner {
   outline: 3px solid #ffffff;
 }

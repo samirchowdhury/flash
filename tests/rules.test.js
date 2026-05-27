@@ -46,12 +46,127 @@ function rulesState(overrides = {}) {
     currentPlayerId: "p0",
     currentStake: 2,
     pot: 10,
+    rules: { allowAllIn: false },
     terminal: false,
     winnerId: null,
+    winnerIds: [],
     endReason: null,
     showdown: null,
     history: [],
     ...overrides
+  };
+}
+
+function multiwayState(overrides = {}) {
+  return {
+    handId: 1,
+    ante: 1,
+    rules: { allowAllIn: true },
+    players: [
+      {
+        id: "p0",
+        name: "You",
+        kind: "human",
+        cards: cardHand("AS", "KD", "JH"),
+        status: "live",
+        seen: false,
+        stack: 99,
+        contribution: 1
+      },
+      {
+        id: "p1",
+        name: "North",
+        kind: "bot",
+        cards: cardHand("QS", "QD", "2H"),
+        status: "live",
+        seen: false,
+        stack: 99,
+        contribution: 1
+      },
+      {
+        id: "p2",
+        name: "East",
+        kind: "bot",
+        cards: cardHand("9S", "8D", "4H"),
+        status: "live",
+        seen: false,
+        stack: 99,
+        contribution: 1
+      }
+    ],
+    deck: [],
+    dealerIndex: 2,
+    currentPlayerId: "p0",
+    currentStake: 2,
+    pot: 3,
+    terminal: false,
+    winnerId: null,
+    winnerIds: [],
+    endReason: null,
+    showdown: null,
+    history: [],
+    ...overrides
+  };
+}
+
+function sidePotState() {
+  return {
+    handId: 1,
+    ante: 1,
+    rules: { allowAllIn: true },
+    players: [
+      {
+        id: "p0",
+        name: "You",
+        kind: "human",
+        cards: cardHand("AS", "AD", "AH"),
+        status: "all-in",
+        seen: true,
+        stack: 0,
+        contribution: 5
+      },
+      {
+        id: "p1",
+        name: "North",
+        kind: "bot",
+        cards: cardHand("KS", "KD", "2H"),
+        status: "all-in",
+        seen: true,
+        stack: 0,
+        contribution: 12
+      },
+      {
+        id: "p2",
+        name: "East",
+        kind: "bot",
+        cards: cardHand("QS", "JD", "9H"),
+        status: "live",
+        seen: true,
+        stack: 10,
+        contribution: 20
+      },
+      {
+        id: "p3",
+        name: "West",
+        kind: "bot",
+        cards: cardHand("2C", "7D", "9H"),
+        status: "live",
+        seen: false,
+        stack: 10,
+        contribution: 20
+      }
+    ],
+    deck: [],
+    dealerIndex: 3,
+    currentPlayerId: "p3",
+    currentStake: 2,
+    pot: 57,
+    terminal: false,
+    winnerId: null,
+    winnerIds: [],
+    endReason: null,
+    showdown: null,
+    history: []
   };
 }
 
@@ -197,6 +312,238 @@ test("unaffordable bets and shows are not legal actions", () => {
 
   state.players[0].stack = 1;
   assert.deepEqual(legalActions(state, "p0").map((action) => action.type), ["fold", "look"]);
+});
+
+test("short-stack all-in is only available when the house rule is enabled", () => {
+  const strict = rulesState();
+  strict.players[0].stack = 1;
+  assert.deepEqual(legalActions(strict, "p0").map((action) => action.type), ["fold", "look"]);
+
+  const allIn = rulesState({ rules: { allowAllIn: true } });
+  allIn.players[0].stack = 1;
+  assert.deepEqual(legalActions(allIn, "p0").map((action) => action.type), ["fold", "look", "all-in"]);
+
+  const canBet = rulesState({ rules: { allowAllIn: true } });
+  canBet.players[0].stack = 3;
+  assert.equal(legalActions(canBet, "p0").some((action) => action.type === "all-in"), false);
+});
+
+test("short all-in pays the remaining stack without changing the stake", () => {
+  const state = multiwayState();
+  state.players[0].stack = 1;
+
+  const next = applyAction(state, { type: "all-in", amount: 1 });
+
+  assert.equal(next.terminal, false);
+  assert.equal(next.currentStake, 2);
+  assert.equal(next.currentPlayerId, "p1");
+  assert.equal(next.players[0].status, "all-in");
+  assert.equal(next.players[0].stack, 0);
+  assert.equal(next.players[0].contribution, 2);
+  assert.equal(next.pot, 4);
+});
+
+test("exact-stack normal bets update the stake and mark the player all-in", () => {
+  const state = multiwayState();
+  state.players[0].stack = 2;
+
+  const next = applyAction(state, { type: "bet", amount: 2 });
+
+  assert.equal(next.terminal, false);
+  assert.equal(next.currentStake, 2);
+  assert.equal(next.currentPlayerId, "p1");
+  assert.equal(next.players[0].status, "all-in");
+  assert.equal(next.players[0].stack, 0);
+  assert.equal(next.players[0].contribution, 3);
+  assert.equal(next.pot, 5);
+});
+
+test("turn order skips all-in players", () => {
+  const state = multiwayState({
+    currentPlayerId: "p1",
+    pot: 4,
+    players: [
+      {
+        id: "p0",
+        name: "You",
+        kind: "human",
+        cards: cardHand("AS", "AD", "AH"),
+        status: "all-in",
+        seen: true,
+        stack: 0,
+        contribution: 2
+      },
+      {
+        id: "p1",
+        name: "North",
+        kind: "bot",
+        cards: cardHand("KS", "QD", "2H"),
+        status: "live",
+        seen: false,
+        stack: 99,
+        contribution: 1
+      },
+      {
+        id: "p2",
+        name: "East",
+        kind: "bot",
+        cards: cardHand("QS", "JD", "9H"),
+        status: "live",
+        seen: false,
+        stack: 99,
+        contribution: 1
+      }
+    ]
+  });
+
+  const next = applyAction(state, { type: "bet", amount: 2 });
+
+  assert.equal(next.currentPlayerId, "p2");
+});
+
+test("side pots pay only the players eligible for each contribution layer", () => {
+  const state = sidePotState();
+
+  const next = applyAction(state, { type: "fold" });
+
+  assert.equal(next.terminal, true);
+  assert.equal(next.endReason, "all-in");
+  assert.deepEqual(next.showdown.pots.map((pot) => pot.amount), [20, 21, 16]);
+  assert.deepEqual(next.showdown.pots.map((pot) => pot.winnerIds), [["p0"], ["p1"], ["p2"]]);
+  assert.equal(next.players[0].stack, 20);
+  assert.equal(next.players[1].stack, 21);
+  assert.equal(next.players[2].stack, 26);
+});
+
+test("all-in showdowns reveal contending hands but not folded hands", () => {
+  const next = applyAction(sidePotState(), { type: "fold" });
+  const observation = observationFor(next, "p0");
+
+  assert.deepEqual(observation.players[0].cards, cardHand("AS", "AD", "AH"));
+  assert.deepEqual(observation.players[1].cards, cardHand("KS", "KD", "2H"));
+  assert.deepEqual(observation.players[2].cards, cardHand("QS", "JD", "9H"));
+  assert.deepEqual(observation.players[3].cards, [null, null, null]);
+});
+
+test("paid shows with all-in contenders resolve through side pots", () => {
+  const state = {
+    handId: 1,
+    ante: 1,
+    rules: { allowAllIn: true },
+    players: [
+      {
+        id: "p0",
+        name: "You",
+        kind: "human",
+        cards: cardHand("AS", "AD", "AH"),
+        status: "all-in",
+        seen: true,
+        stack: 0,
+        contribution: 5
+      },
+      {
+        id: "p1",
+        name: "North",
+        kind: "bot",
+        cards: cardHand("KS", "KD", "2H"),
+        status: "live",
+        seen: true,
+        stack: 10,
+        contribution: 10
+      },
+      {
+        id: "p2",
+        name: "East",
+        kind: "bot",
+        cards: cardHand("QS", "JD", "9H"),
+        status: "live",
+        seen: true,
+        stack: 10,
+        contribution: 10
+      }
+    ],
+    deck: [],
+    dealerIndex: 2,
+    currentPlayerId: "p1",
+    currentStake: 2,
+    pot: 25,
+    terminal: false,
+    winnerId: null,
+    winnerIds: [],
+    endReason: null,
+    showdown: null,
+    history: []
+  };
+
+  const next = applyAction(state, { type: "show" });
+
+  assert.equal(next.endReason, "show");
+  assert.equal(next.showdown.cost, 4);
+  assert.deepEqual(next.showdown.pots.map((pot) => pot.amount), [15, 10, 4]);
+  assert.deepEqual(next.showdown.pots.map((pot) => pot.winnerIds), [["p0"], ["p1"], ["p1"]]);
+  assert.equal(next.players[0].stack, 15);
+  assert.equal(next.players[1].stack, 20);
+});
+
+test("tied all-in pots split with odd chips awarded left of the dealer", () => {
+  const state = {
+    handId: 1,
+    ante: 1,
+    rules: { allowAllIn: true },
+    players: [
+      {
+        id: "p0",
+        name: "You",
+        kind: "human",
+        cards: cardHand("AS", "KD", "JH"),
+        status: "all-in",
+        seen: true,
+        stack: 0,
+        contribution: 5
+      },
+      {
+        id: "p1",
+        name: "North",
+        kind: "bot",
+        cards: cardHand("AH", "KS", "JD"),
+        status: "all-in",
+        seen: true,
+        stack: 0,
+        contribution: 5
+      },
+      {
+        id: "p2",
+        name: "East",
+        kind: "bot",
+        cards: cardHand("2C", "7D", "9H"),
+        status: "live",
+        seen: false,
+        stack: 10,
+        contribution: 5
+      }
+    ],
+    deck: [],
+    dealerIndex: 2,
+    currentPlayerId: "p2",
+    currentStake: 2,
+    pot: 15,
+    terminal: false,
+    winnerId: null,
+    winnerIds: [],
+    endReason: null,
+    showdown: null,
+    history: []
+  };
+
+  const next = applyAction(state, { type: "fold" });
+
+  assert.deepEqual(next.showdown.pots[0].winnerIds, ["p0", "p1"]);
+  assert.deepEqual(next.showdown.payouts, [
+    { playerId: "p0", amount: 8 },
+    { playerId: "p1", amount: 7 }
+  ]);
+  assert.equal(next.players[0].stack, 8);
+  assert.equal(next.players[1].stack, 7);
 });
 
 test("observations hide unseen cards and reveal shown hands", () => {

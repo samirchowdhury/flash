@@ -12,6 +12,9 @@ export const DEFAULT_PLAYERS = [
 
 export function newHand(config = {}, rng = Math.random) {
   const ante = config.ante ?? 1;
+  const rules = {
+    allowAllIn: Boolean(config.rules?.allowAllIn)
+  };
   const startingStack = config.startingStack ?? DEFAULT_STACK;
   const playerConfigs = config.players ?? DEFAULT_PLAYERS;
   const dealerIndex = config.dealerIndex ?? playerConfigs.length - 1;
@@ -19,22 +22,27 @@ export function newHand(config = {}, rng = Math.random) {
   const players = playerConfigs.map((player, index) => {
     const stack = player.stack ?? startingStack;
     const canAnte = stack >= ante;
+    const stackAfterAnte = canAnte ? stack - ante : stack;
+    let status = "out";
+    if (canAnte) {
+      status = rules.allowAllIn && stackAfterAnte === 0 ? "all-in" : "live";
+    }
 
     return {
       id: player.id ?? `p${index}`,
       name: player.name ?? `Player ${index + 1}`,
       kind: player.kind ?? "bot",
       cards: [],
-      status: canAnte ? "live" : "out",
+      status,
       seen: false,
-      stack: canAnte ? stack - ante : stack,
+      stack: stackAfterAnte,
       contribution: canAnte ? ante : 0
     };
   });
 
   for (let cardIndex = 0; cardIndex < 3; cardIndex += 1) {
     for (const player of players) {
-      if (player.status === "live") {
+      if (player.status !== "out") {
         player.cards.push(deck.shift());
       }
     }
@@ -43,19 +51,22 @@ export function newHand(config = {}, rng = Math.random) {
   const dealer = players[dealerIndex];
   const firstPlayerId = nextLivePlayerIdFromIndex(players, dealerIndex);
   const pot = players.reduce((total, player) => total + player.contribution, 0);
+  const contenderCount = players.filter((player) => player.status === "live" || player.status === "all-in").length;
 
-  return {
+  const state = {
     handId: config.handId ?? 1,
     ante,
+    rules,
     players,
     deck,
     dealerIndex,
     currentPlayerId: firstPlayerId,
     currentStake: ante,
     pot,
-    terminal: firstPlayerId === null,
+    terminal: contenderCount < 2,
     winnerId: null,
-    endReason: firstPlayerId === null ? "not-enough-players" : null,
+    winnerIds: [],
+    endReason: contenderCount < 2 ? "not-enough-players" : null,
     showdown: null,
     history: [
       {
@@ -65,6 +76,12 @@ export function newHand(config = {}, rng = Math.random) {
       }
     ]
   };
+
+  if (!state.terminal && activePlayers(state).length <= 1) {
+    resolvePots(state, "all-in");
+  }
+
+  return state;
 }
 
 export function legalActions(state, playerId) {
@@ -88,14 +105,18 @@ export function legalActions(state, playerId) {
     actions.push({ type: "show", cost: show, label: `Show ${show}` });
   }
 
-  const minimumBet = player.seen ? state.currentStake * 2 : state.currentStake;
-  const maximumBet = player.seen ? state.currentStake * 4 : state.currentStake * 2;
+  const minimumBet = minimumBetFor(state, player);
+  const maximumBet = maximumBetFor(state, player);
   if (player.stack >= minimumBet) {
     actions.push({ type: "bet", amount: minimumBet, label: `Bet ${minimumBet}` });
   }
 
   if (maximumBet !== minimumBet && player.stack >= maximumBet) {
     actions.push({ type: "bet", amount: maximumBet, label: `Raise ${maximumBet}` });
+  }
+
+  if (canShortStackAllIn(state, player, minimumBet, show)) {
+    actions.push({ type: "all-in", amount: player.stack, label: `All-in ${player.stack}` });
   }
 
   return actions;
@@ -126,10 +147,23 @@ export function applyAction(state, action) {
 
   if (action.type === "bet") {
     payIntoPot(next, player, action.amount);
+    if (player.stack === 0) {
+      player.status = "all-in";
+    }
     next.currentStake = player.seen ? action.amount / 2 : action.amount;
-    addHistory(next, player.id, action, actionMessage(player, `bets ${action.amount}`, `bet ${action.amount}`));
-    next.currentPlayerId = nextLivePlayerId(next, player.id);
-    return next;
+    const wentAllIn = player.status === "all-in";
+    const message = wentAllIn
+      ? actionMessage(player, `bets ${action.amount} and is all-in`, `bet ${action.amount} and are all-in`)
+      : actionMessage(player, `bets ${action.amount}`, `bet ${action.amount}`);
+    addHistory(next, player.id, action, message);
+    return settleOrAdvance(next, player.id);
+  }
+
+  if (action.type === "all-in") {
+    payIntoPot(next, player, action.amount);
+    player.status = "all-in";
+    addHistory(next, player.id, action, actionMessage(player, `goes all-in for ${action.amount}`, `go all-in for ${action.amount}`));
+    return settleOrAdvance(next, player.id);
   }
 
   if (action.type === "show") {
@@ -143,12 +177,14 @@ export function observationFor(state, viewerId) {
   return {
     handId: state.handId,
     ante: state.ante,
+    rules: { ...(state.rules ?? {}) },
     pot: state.pot,
     currentStake: state.currentStake,
     currentPlayerId: state.currentPlayerId,
     dealerIndex: state.dealerIndex,
     terminal: state.terminal,
     winnerId: state.winnerId,
+    winnerIds: [...(state.winnerIds ?? [])],
     endReason: state.endReason,
     viewerId,
     showdown: state.showdown ? publicShowdown(state.showdown) : null,
@@ -169,7 +205,15 @@ export function observationFor(state, viewerId) {
 }
 
 export function actionKey(action) {
-  return action.type === "bet" ? `bet:${action.amount}` : action.type;
+  if (action.type === "bet") {
+    return `bet:${action.amount}`;
+  }
+
+  if (action.type === "all-in") {
+    return `all-in:${action.amount}`;
+  }
+
+  return action.type;
 }
 
 export function cloneState(state) {
@@ -180,13 +224,21 @@ export function getPlayer(state, playerId) {
   return state.players.find((player) => player.id === playerId) ?? null;
 }
 
-export function livePlayers(state) {
+export function activePlayers(state) {
   return state.players.filter((player) => player.status === "live");
+}
+
+export function contendingPlayers(state) {
+  return state.players.filter((player) => player.status === "live" || player.status === "all-in");
+}
+
+export function livePlayers(state) {
+  return activePlayers(state);
 }
 
 export function showCost(state, playerId) {
   const player = getPlayer(state, playerId);
-  const live = livePlayers(state);
+  const live = activePlayers(state);
 
   if (!player || player.status !== "live" || live.length !== 2) {
     return null;
@@ -205,7 +257,7 @@ function sameAction(left, right) {
     return false;
   }
 
-  if (left.type === "bet") {
+  if (left.type === "bet" || left.type === "all-in") {
     return left.amount === right.amount;
   }
 
@@ -213,31 +265,48 @@ function sameAction(left, right) {
 }
 
 function advanceAfterFold(state, foldingPlayer) {
-  const live = livePlayers(state);
+  return settleOrAdvance(state, foldingPlayer.id);
+}
 
-  if (live.length === 1) {
-    finishHand(state, live[0].id, "folds");
-    addHistory(state, live[0].id, { type: "win" }, winMessage(live[0], state.pot));
+function settleOrAdvance(state, fromPlayerId) {
+  const contenders = contendingPlayers(state);
+
+  if (contenders.length === 1) {
+    finishHand(state, contenders[0].id, "folds");
+    addHistory(state, contenders[0].id, { type: "win", amount: state.pot }, winMessage(contenders[0], state.pot));
     return state;
   }
 
-  state.currentPlayerId = nextLivePlayerId(state, foldingPlayer.id);
+  if (activePlayers(state).length <= 1 && contenders.length > 1) {
+    resolvePots(state, "all-in");
+    return state;
+  }
+
+  state.currentPlayerId = nextLivePlayerId(state, fromPlayerId);
   return state;
 }
 
 function applyShow(state, payer, action) {
   const cost = showCost(state, payer.id);
-  const live = livePlayers(state);
+  const live = activePlayers(state);
   const opponent = live.find((player) => player.id !== payer.id);
-  const comparison = compareHands(payer.cards, opponent.cards);
-  const winner = comparison > 0 ? payer : comparison < 0 ? opponent : opponent;
 
   payIntoPot(state, payer, cost);
+  addHistory(state, payer.id, action, actionMessage(payer, `pays ${cost} for a show`, `pay ${cost} for a show`));
+
+  if (contendingPlayers(state).some((player) => player.status === "all-in")) {
+    resolvePots(state, "show", { payerId: payer.id, cost });
+    return state;
+  }
+
+  const comparison = compareHands(payer.cards, opponent.cards);
+  const winner = comparison > 0 ? payer : comparison < 0 ? opponent : opponent;
   state.showdown = {
     payerId: payer.id,
     cost,
     participantIds: live.map((player) => player.id),
     winnerId: winner.id,
+    winnerIds: [winner.id],
     isTie: comparison === 0,
     hands: live.map((player) => ({
       playerId: player.id,
@@ -247,8 +316,7 @@ function applyShow(state, payer, action) {
   };
 
   finishHand(state, winner.id, comparison === 0 ? "show-tie" : "show");
-  addHistory(state, payer.id, action, actionMessage(payer, `pays ${cost} for a show`, `pay ${cost} for a show`));
-  addHistory(state, winner.id, { type: "win" }, winMessage(winner, state.pot));
+  addHistory(state, winner.id, { type: "win", amount: state.pot }, winMessage(winner, state.pot));
   return state;
 }
 
@@ -261,8 +329,172 @@ function finishHand(state, winnerId, reason) {
 
   state.terminal = true;
   state.winnerId = winnerId;
+  state.winnerIds = winnerId ? [winnerId] : [];
   state.endReason = reason;
   state.currentPlayerId = null;
+}
+
+function resolvePots(state, reason, details = {}) {
+  const contenders = contendingPlayers(state);
+  const pots = buildSidePots(state);
+  const payouts = new Map();
+
+  for (const pot of pots) {
+    const winnerIds = bestHandPlayerIds(state, pot.eligibleIds);
+    const orderedWinnerIds = orderPlayerIdsClockwiseFromDealer(state, winnerIds);
+    const baseShare = Math.floor(pot.amount / orderedWinnerIds.length);
+    const remainder = pot.amount % orderedWinnerIds.length;
+
+    orderedWinnerIds.forEach((playerId, index) => {
+      const share = baseShare + (index < remainder ? 1 : 0);
+      payouts.set(playerId, (payouts.get(playerId) ?? 0) + share);
+    });
+
+    pot.winnerIds = orderedWinnerIds;
+    pot.isTie = orderedWinnerIds.length > 1;
+  }
+
+  for (const [playerId, amount] of payouts) {
+    const player = getPlayer(state, playerId);
+    if (player) {
+      player.stack += amount;
+    }
+  }
+
+  const winnerIds = [...payouts.entries()]
+    .filter(([, amount]) => amount > 0)
+    .sort((left, right) => right[1] - left[1] || tableOrderIndex(state, left[0]) - tableOrderIndex(state, right[0]))
+    .map(([playerId]) => playerId);
+  const winnerId = winnerIds[0] ?? null;
+
+  state.showdown = {
+    payerId: details.payerId ?? null,
+    cost: details.cost ?? null,
+    participantIds: contenders.map((player) => player.id),
+    winnerId,
+    winnerIds,
+    isTie: pots.some((pot) => pot.isTie),
+    pots: pots.map((pot) => ({
+      threshold: pot.threshold,
+      amount: pot.amount,
+      eligibleIds: [...pot.eligibleIds],
+      winnerIds: [...pot.winnerIds],
+      isTie: pot.isTie
+    })),
+    payouts: winnerIds.map((playerId) => ({ playerId, amount: payouts.get(playerId) ?? 0 })),
+    hands: contenders.map((player) => ({
+      playerId: player.id,
+      cards: player.cards.map((card) => ({ ...card })),
+      evaluation: evaluateHand(player.cards)
+    }))
+  };
+
+  state.terminal = true;
+  state.winnerId = winnerId;
+  state.winnerIds = winnerIds;
+  state.endReason = reason;
+  state.currentPlayerId = null;
+
+  for (const playerId of winnerIds) {
+    const player = getPlayer(state, playerId);
+    const amount = payouts.get(playerId) ?? 0;
+    addHistory(state, playerId, { type: "win", amount }, winMessage(player, amount));
+  }
+}
+
+function buildSidePots(state) {
+  const contenders = contendingPlayers(state).filter((player) => player.contribution > 0);
+  const levels = [...new Set(contenders.map((player) => player.contribution))]
+    .sort((left, right) => left - right);
+  const pots = [];
+  let previous = 0;
+  let allocated = 0;
+
+  for (const threshold of levels) {
+    // Each threshold adds the next covered layer. Folded chips count as dead money,
+    // but only non-folded contenders at that contribution level can win the layer.
+    const amount = state.players.reduce((total, player) => {
+      return total + Math.max(0, Math.min(player.contribution, threshold) - previous);
+    }, 0);
+
+    if (amount > 0) {
+      pots.push({
+        threshold,
+        amount,
+        eligibleIds: contenders
+          .filter((player) => player.contribution >= threshold)
+          .map((player) => player.id),
+        winnerIds: [],
+        isTie: false
+      });
+      allocated += amount;
+    }
+
+    previous = threshold;
+  }
+
+  const unallocated = state.pot - allocated;
+  if (unallocated > 0 && pots.length > 0) {
+    pots[pots.length - 1].amount += unallocated;
+  }
+
+  return pots;
+}
+
+function bestHandPlayerIds(state, playerIds) {
+  const players = playerIds.map((playerId) => getPlayer(state, playerId)).filter(Boolean);
+  let winners = [];
+
+  for (const player of players) {
+    if (winners.length === 0) {
+      winners = [player];
+      continue;
+    }
+
+    const comparison = compareHands(player.cards, winners[0].cards);
+    if (comparison > 0) {
+      winners = [player];
+    } else if (comparison === 0) {
+      winners.push(player);
+    }
+  }
+
+  return winners.map((player) => player.id);
+}
+
+function orderPlayerIdsClockwiseFromDealer(state, playerIds) {
+  const wanted = new Set(playerIds);
+  const ordered = [];
+
+  for (let offset = 1; offset <= state.players.length; offset += 1) {
+    const player = state.players[(state.dealerIndex + offset) % state.players.length];
+    if (wanted.has(player.id)) {
+      ordered.push(player.id);
+    }
+  }
+
+  return ordered;
+}
+
+function tableOrderIndex(state, playerId) {
+  const index = state.players.findIndex((player) => player.id === playerId);
+  return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+}
+
+function minimumBetFor(state, player) {
+  return player.seen ? state.currentStake * 2 : state.currentStake;
+}
+
+function maximumBetFor(state, player) {
+  return player.seen ? state.currentStake * 4 : state.currentStake * 2;
+}
+
+function canShortStackAllIn(state, player, minimumBet, show) {
+  if (!state.rules?.allowAllIn || player.stack <= 0) {
+    return false;
+  }
+
+  return player.stack < minimumBet || (show !== null && player.stack < show);
 }
 
 function nextLivePlayerId(state, fromPlayerId) {
@@ -340,6 +572,15 @@ function publicShowdown(showdown) {
     cost: showdown.cost,
     participantIds: [...showdown.participantIds],
     winnerId: showdown.winnerId,
-    isTie: showdown.isTie
+    winnerIds: [...(showdown.winnerIds ?? [])],
+    isTie: showdown.isTie,
+    pots: (showdown.pots ?? []).map((pot) => ({
+      threshold: pot.threshold,
+      amount: pot.amount,
+      eligibleIds: [...pot.eligibleIds],
+      winnerIds: [...pot.winnerIds],
+      isTie: pot.isTie
+    })),
+    payouts: (showdown.payouts ?? []).map((payout) => ({ ...payout }))
   };
 }

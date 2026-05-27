@@ -18,6 +18,7 @@ export function makeSimpleBotPolicy(rng = Math.random) {
     const look = legalActions.find((action) => action.type === "look");
     const show = legalActions.find((action) => action.type === "show");
     const fold = legalActions.find((action) => action.type === "fold");
+    const allIn = legalActions.find((action) => action.type === "all-in");
     const bets = legalActions
       .filter((action) => action.type === "bet")
       .sort((left, right) => left.amount - right.amount);
@@ -27,12 +28,28 @@ export function makeSimpleBotPolicy(rng = Math.random) {
     const hand = visibleCards.length === 3 ? evaluateHand(visibleCards) : null;
     const category = hand?.category ?? 0;
 
+    if (allIn && look) {
+      return look;
+    }
+
     if (look && rng() < 0.45) {
       return look;
     }
 
     if (show && (category >= HAND_CATEGORIES.PAIR || rng() < 0.25)) {
       return show;
+    }
+
+    if (allIn) {
+      if (category >= HAND_CATEGORIES.PAIR) {
+        return allIn;
+      }
+
+      if (fold && rng() < 0.78) {
+        return fold;
+      }
+
+      return allIn;
     }
 
     if (minimumBet && category >= HAND_CATEGORIES.NORMAL_RUN && rng() < 0.55) {
@@ -47,6 +64,6 @@ export function makeSimpleBotPolicy(rng = Math.random) {
       return fold;
     }
 
-    return minimumBet ?? show ?? fold ?? randomPolicy({ legalActions }, rng);
+    return minimumBet ?? show ?? allIn ?? fold ?? randomPolicy({ legalActions }, rng);
   };
 }

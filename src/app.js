@@ -59,7 +59,8 @@ const rulePages = [
       "Example: stake is 1, you look, and you bet 2. The stake stays 1, so later your seen options may still be 2 and 4 even if you already put in more than others.",
       "With exactly two live players, a blind player can pay the current stake for a show. A seen player cannot demand a show from a blind opponent.",
       "If both remaining players are seen, either can pay 2x the current stake for a show. Equal shown hands go to the player who did not pay.",
-      `In this app everyone starts with ${INITIAL_STACK} chips. Antes, bets, and shows leave your stack; the winner receives the pot. Unaffordable actions disappear.`
+      `In this app everyone starts with ${INITIAL_STACK} chips. If you cannot afford the minimum bet, the house rule lets you go all-in with no reload or top-up.`,
+      "All-in players take no more turns and can only win the pot layers covered by their chips; deeper stacks keep playing for side pots."
     ]
   }
 ];
@@ -135,7 +136,7 @@ function startHand() {
     nextDealerIndex = players.findIndex((player) => player.id === "p3");
   }
 
-  state = newHand({ players, dealerIndex: nextDealerIndex, handId }, rng);
+  state = newHand({ players, dealerIndex: nextDealerIndex, handId, rules: { allowAllIn: true } }, rng);
   handId += 1;
   nextDealerIndex = (nextDealerIndex + 1) % players.length;
   render();
@@ -168,7 +169,7 @@ function render() {
 
   elements.pot.textContent = String(observation.pot);
   elements.stake.textContent = String(observation.currentStake);
-  elements.turn.textContent = observation.terminal ? winner?.name ?? "-" : currentPlayer?.name ?? "-";
+  elements.turn.textContent = observation.terminal ? winnerText(observation) || winner?.name || "-" : currentPlayer?.name ?? "-";
   elements.players.innerHTML = observation.players.map(renderPlayer).join("");
   renderActions(observation);
   updateCoachAdvice(observation);
@@ -181,12 +182,14 @@ function renderPlayer(player) {
     seatClass(player.id),
     player.id === state.currentPlayerId ? "current" : "",
     player.status === "folded" ? "folded" : "",
-    player.id === state.winnerId ? "winner" : ""
+    player.status === "all-in" ? "all-in" : "",
+    (state.winnerIds ?? [state.winnerId]).includes(player.id) ? "winner" : ""
   ].filter(Boolean).join(" ");
   const badges = [
     player.isDealer ? "Dealer" : "",
     player.seen ? "Seen" : "Blind",
-    player.status === "folded" ? "Folded" : ""
+    player.status === "folded" ? "Folded" : "",
+    player.status === "all-in" ? "All-in" : ""
   ].filter(Boolean);
 
   return `
@@ -222,8 +225,7 @@ function renderActions(observation) {
   const suggestedKey = actionKeyFor(suggestedAction(observation, currentHumanActions));
 
   if (observation.terminal) {
-    const winner = observation.players.find((player) => player.id === observation.winnerId);
-    elements.actions.innerHTML = `<div class="message">${escapeHtml(winner?.name ?? "Someone")} wins the pot.</div>`;
+    elements.actions.innerHTML = `<div class="message">${escapeHtml(winnerText(observation) || "Someone")} ${observation.winnerIds?.length > 1 ? "win the pots" : "wins the pot"}.</div>`;
     return;
   }
 
@@ -301,6 +303,10 @@ function labelForAction(action) {
     return `Show ${action.cost}`;
   }
 
+  if (action.type === "all-in") {
+    return `All-in ${action.amount}`;
+  }
+
   return action.type.slice(0, 1).toUpperCase() + action.type.slice(1);
 }
 
@@ -314,10 +320,9 @@ function buildCoachAdvice(observation) {
   const latest = observation.history.at(-1);
 
   if (observation.terminal) {
-    const winner = observation.players.find((player) => player.id === observation.winnerId);
-    items.push(`${winner?.name ?? "The winner"} took the pot and added it to their stack. Start a new hand to rotate the dealer.`);
+    items.push(`${winnerText(observation) || "The winner"} took the pot${observation.showdown?.pots?.length > 1 ? "s" : ""} and added the winnings to their stack. Start a new hand to rotate the dealer.`);
     items.push(terminalAnalysis());
-    items.push("A hand can end either by everyone but one player folding, or by a paid show when exactly two players remain.");
+    items.push("A hand can end by folds, by a paid show when exactly two active players remain, or by an all-in showdown when no further betting is possible.");
     return compactAdvice(items);
   }
 
@@ -329,7 +334,13 @@ function buildCoachAdvice(observation) {
     return compactAdvice(items);
   }
 
+  const allIn = actions.find((action) => action.type === "all-in");
+
   if (!human.seen) {
+    if (allIn) {
+      items.push(`You are short-stacked. You can look first, then either fold or go all-in for ${allIn.amount}.`);
+      items.push("Going all-in keeps you eligible only for the pot layers your chips cover; deeper stacks can keep playing for side pots.");
+    }
     items.push("Look is the clearest learning move. Betting blind is cheaper, but you are guessing.");
     items.push(`If you stay blind, your bets cost ${observation.currentStake} or ${observation.currentStake * 2}. After looking, your bets cost ${observation.currentStake * 2} or ${observation.currentStake * 4}.`);
     items.push("You are not matching what others put in. Each turn asks for a fresh bet based on the current stake; your earlier chips stay in the pot.");
@@ -339,7 +350,11 @@ function buildCoachAdvice(observation) {
 
   const show = actions.find((action) => action.type === "show");
 
-  if (show && hand.category >= HAND_CATEGORIES.PAIR) {
+  if (allIn && hand.category >= HAND_CATEGORIES.PAIR) {
+    items.push(`${hand.label}. You cannot cover the minimum bet, but all-in keeps this hand alive for the pot you can cover.`);
+  } else if (allIn) {
+    items.push(`${hand.label}. All-in is available, but folding is reasonable if this hand is not worth your last ${allIn.amount}.`);
+  } else if (show && hand.category >= HAND_CATEGORIES.PAIR) {
     items.push(`${hand.label}. A show is available; use it when you are ready to settle this heads-up pot.`);
   } else if (hand.category >= HAND_CATEGORIES.NORMAL_RUN) {
     items.push(`${hand.label}. This is strong; raising is reasonable if you want pressure.`);
@@ -355,7 +370,7 @@ function buildCoachAdvice(observation) {
 
   items.push(handDetail(hand));
   items.push(actionCostDetail(observation, actions));
-  items.push(`Your stack is ${human.stack}. Bets and shows come out of it immediately; winning the hand adds the whole pot back.`);
+  items.push(`Your stack is ${human.stack}. Bets, shows, and all-ins come out of it immediately; winning adds your payout back.`);
 
   if (show) {
     items.push(`Show costs ${show.cost}. If both shown hands are equal, the player who did not pay for the show wins.`);
@@ -378,11 +393,16 @@ function suggestedAction(observation, actions) {
   const visibleCards = human.cards.filter(Boolean);
   const hand = visibleCards.length === 3 ? evaluateHand(visibleCards) : null;
   const show = actions.find((action) => action.type === "show");
+  const allIn = actions.find((action) => action.type === "all-in");
   const bets = actions.filter((action) => action.type === "bet").sort((left, right) => left.amount - right.amount);
   const fold = actions.find((action) => action.type === "fold");
 
   if (show && hand?.category >= HAND_CATEGORIES.PAIR) {
     return show;
+  }
+
+  if (allIn) {
+    return hand?.category >= HAND_CATEGORIES.PAIR ? allIn : fold ?? allIn;
   }
 
   if (hand?.category >= HAND_CATEGORIES.NORMAL_RUN) {
@@ -428,6 +448,11 @@ function handDetail(hand) {
 
 function actionCostDetail(observation, actions) {
   const bets = actions.filter((action) => action.type === "bet").sort((left, right) => left.amount - right.amount);
+  const allIn = actions.find((action) => action.type === "all-in");
+
+  if (allIn) {
+    return `All-in for ${allIn.amount} is the short-stack house rule: you stay in for the pot layers your stack can cover, then take no more turns.`;
+  }
 
   if (bets.length === 0) {
     return "";
@@ -453,6 +478,10 @@ function latestActionAnalysis(entry) {
     return `${entry.message} Every fold moves the hand closer to a heads-up show or an uncontested pot.`;
   }
 
+  if (entry.action.type === "all-in") {
+    return `${entry.message} They stay in for covered pot layers, but the remaining live players can still create side pots.`;
+  }
+
   return entry.message;
 }
 
@@ -465,9 +494,32 @@ function terminalAnalysis() {
     const player = state.players.find((candidate) => candidate.id === hand.playerId);
     return `${player?.name ?? hand.playerId}: ${hand.evaluation.label}`;
   });
+  const payouts = state.showdown.payouts?.map((payout) => {
+    const player = state.players.find((candidate) => candidate.id === payout.playerId);
+    return `${player?.name ?? payout.playerId} wins ${payout.amount}`;
+  });
+
+  if (payouts?.length) {
+    const tieNote = state.showdown.isTie ? " Tied all-in pots split, with odd chips awarded clockwise from left of dealer." : "";
+    return `All-in result: ${hands.join(" vs ")}. ${payouts.join("; ")}.${tieNote}`;
+  }
+
   const tieNote = state.showdown.isTie ? " Equal hands go to the player who did not pay for the show." : "";
 
   return `Show result: ${hands.join(" vs ")}.${tieNote}`;
+}
+
+function winnerText(observation) {
+  const winnerIds = observation.winnerIds?.length ? observation.winnerIds : observation.winnerId ? [observation.winnerId] : [];
+  const names = winnerIds
+    .map((playerId) => observation.players.find((player) => player.id === playerId)?.name)
+    .filter(Boolean);
+
+  if (names.length <= 1) {
+    return names[0] ?? "";
+  }
+
+  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
 function syncPlayersFromState() {
@@ -486,7 +538,15 @@ function actionKeyFor(action) {
     return "";
   }
 
-  return action.type === "bet" ? `bet:${action.amount}` : action.type;
+  if (action.type === "bet") {
+    return `bet:${action.amount}`;
+  }
+
+  if (action.type === "all-in") {
+    return `all-in:${action.amount}`;
+  }
+
+  return action.type;
 }
 
 function escapeHtml(value) {
