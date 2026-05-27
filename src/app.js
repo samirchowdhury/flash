@@ -289,7 +289,6 @@ function setActiveMobilePanel(panelName) {
 
 function renderLog(observation) {
   elements.log.innerHTML = observation.history
-    .slice(-10)
     .map((entry) => `<div class="log-entry">${escapeHtml(entry.message)}</div>`)
     .join("");
   elements.log.scrollTop = elements.log.scrollHeight;
