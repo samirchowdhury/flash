@@ -796,6 +796,13 @@ input {
   }
 
   .seat-north,
+  .seat-east,
+  .seat-south,
+  .seat-west {
+    align-self: stretch;
+  }
+
+  .seat-north,
   .seat-south {
     justify-self: center;
     width: min(280px, 100%);
