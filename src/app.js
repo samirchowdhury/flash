@@ -22,6 +22,8 @@ const elements = {
   coachPrev: document.querySelector("#coach-prev"),
   coachNext: document.querySelector("#coach-next"),
   coach: document.querySelector("#coach"),
+  panelTabs: document.querySelectorAll(".mobile-panel-tab"),
+  panels: document.querySelectorAll(".mobile-panel"),
   log: document.querySelector("#log"),
   newHand: document.querySelector("#new-hand"),
   rulesButton: document.querySelector("#rules-button"),
@@ -71,6 +73,7 @@ let coachIndex = 0;
 let coachSignature = "";
 let ruleIndex = 0;
 let botTimer = null;
+let activeMobilePanel = "coach";
 
 elements.newHand.addEventListener("click", startHand);
 elements.actions.addEventListener("click", (event) => {
@@ -99,6 +102,11 @@ elements.coachNext.addEventListener("click", () => {
 
   coachIndex = (coachIndex + 1) % currentCoachItems.length;
   renderCoach();
+});
+elements.panelTabs.forEach((tab) => {
+  tab.addEventListener("click", () => {
+    setActiveMobilePanel(tab.dataset.panel);
+  });
 });
 elements.rulesButton.addEventListener("click", () => {
   renderRulePage();
@@ -259,6 +267,21 @@ function renderRulePage() {
   elements.rulesPageTitle.textContent = `${page.title} ${ruleIndex + 1}/${rulePages.length}`;
   elements.rulesPageBody.textContent = page.body;
   elements.rulesPageList.innerHTML = page.items.map((item) => `<li>${escapeHtml(item)}</li>`).join("");
+}
+
+function setActiveMobilePanel(panelName) {
+  activeMobilePanel = panelName === "log" ? "log" : "coach";
+
+  elements.panelTabs.forEach((tab) => {
+    const isActive = tab.dataset.panel === activeMobilePanel;
+    tab.classList.toggle("active", isActive);
+    tab.setAttribute("aria-selected", String(isActive));
+  });
+
+  elements.panels.forEach((panel) => {
+    const isActive = panel.id === `${activeMobilePanel}-panel`;
+    panel.classList.toggle("active", isActive);
+  });
 }
 
 function renderLog(observation) {

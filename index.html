@@ -2,18 +2,11 @@
 <html lang="en">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Flash</title>
     <link rel="stylesheet" href="./styles.css">
   </head>
   <body>
-    <div class="rotate-gate" role="status" aria-live="polite">
-      <div>
-        <h2>Rotate to Play</h2>
-        <p>Flash is laid out like a card table on mobile. Turn your phone sideways for the best view.</p>
-      </div>
-    </div>
-
     <main class="shell">
       <header class="title-bar">
         <div>
@@ -43,15 +36,25 @@
             </div>
           </div>
           <div id="actions" class="actions"></div>
-          <div class="coach">
-            <div class="coach-header">
-              <button id="coach-prev" class="coach-nav" type="button" aria-label="Previous coach tip">‹</button>
-              <span id="coach-title">Coach</span>
-              <button id="coach-next" class="coach-nav" type="button" aria-label="Next coach tip">›</button>
-            </div>
-            <p id="coach">-</p>
+          <div class="mobile-panel-tabs" role="tablist" aria-label="Mobile details">
+            <button id="coach-tab" class="mobile-panel-tab active" type="button" role="tab" aria-selected="true" aria-controls="coach-panel" data-panel="coach">Coach</button>
+            <button id="log-tab" class="mobile-panel-tab" type="button" role="tab" aria-selected="false" aria-controls="log-panel" data-panel="log">Log</button>
           </div>
-          <div id="log" class="log" aria-live="polite"></div>
+          <div class="mobile-panels">
+            <div id="coach-panel" class="mobile-panel mobile-panel-coach active" role="tabpanel" aria-labelledby="coach-tab">
+              <div class="coach">
+                <div class="coach-header">
+                  <button id="coach-prev" class="coach-nav" type="button" aria-label="Previous coach tip">‹</button>
+                  <span id="coach-title">Coach</span>
+                  <button id="coach-next" class="coach-nav" type="button" aria-label="Next coach tip">›</button>
+                </div>
+                <p id="coach">-</p>
+              </div>
+            </div>
+            <div id="log-panel" class="mobile-panel mobile-panel-log" role="tabpanel" aria-labelledby="log-tab">
+              <div id="log" class="log" aria-live="polite"></div>
+            </div>
+          </div>
         </aside>
       </section>
     </main>
