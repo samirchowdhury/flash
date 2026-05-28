@@ -28,7 +28,7 @@ npm test
 - Special run ordering where `A 2 3` is the highest run, `A K Q` is next, and `2 A K` is not a run.
 - Retro Windows-style card art, beveled controls, and green table layout.
 - Built-in rules dialog and coach panel to help explain betting and hand strength while playing.
-- Mobile landscape layout with a portrait rotate prompt.
+- Mobile portrait layout with a rotate prompt for small landscape screens.
 
 ## Rules Notes
 
