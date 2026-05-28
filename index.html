@@ -1,36 +1,66 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <title>Flash - Play Teen Patti in the Browser</title>
-    <meta name="description" content="Play Flash, a compact browser version of Teen Patti with blind betting, shows, side pots, and a retro card-table interface built for quick hands.">
-    <meta name="author" content="Samir Chowdhury">
-    <meta name="date" content="2026-05-28">
-    <meta name="dcterms.created" content="2026-05-28">
-    <meta name="dcterms.modified" content="2026-05-28">
-    <link rel="canonical" href="https://samirchowdhury.github.io/flash/">
-    <link rel="image_src" href="https://samirchowdhury.github.io/flash/docs/assets/screenshots/flash-gameplay-linkedin.jpg">
-    <meta property="og:type" content="website">
-    <meta property="og:site_name" content="Flash">
-    <meta property="og:title" content="Flash - Play Teen Patti in the Browser">
-    <meta property="og:description" content="Play Flash, a compact browser version of Teen Patti with blind betting, shows, side pots, and a retro card-table interface built for quick hands.">
-    <meta property="og:url" content="https://samirchowdhury.github.io/flash/">
-    <meta property="og:image" content="https://samirchowdhury.github.io/flash/docs/assets/screenshots/flash-gameplay-linkedin.jpg">
-    <meta property="og:image:secure_url" content="https://samirchowdhury.github.io/flash/docs/assets/screenshots/flash-gameplay-linkedin.jpg">
-    <meta property="og:image:type" content="image/jpeg">
-    <meta property="og:image:width" content="1200">
-    <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="A Flash browser game table with four Teen Patti players, blind cards, betting controls, and a coach panel.">
-    <meta property="article:author" content="Samir Chowdhury">
-    <meta property="article:published_time" content="2026-05-28">
-    <meta property="og:updated_time" content="2026-05-28">
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Flash - Play Teen Patti in the Browser">
-    <meta name="twitter:description" content="Play Flash, a compact browser version of Teen Patti with blind betting, shows, side pots, and a retro card-table interface built for quick hands.">
-    <meta name="twitter:image" content="https://samirchowdhury.github.io/flash/docs/assets/screenshots/flash-gameplay-linkedin.jpg">
-    <meta name="twitter:image:alt" content="A Flash browser game table with four Teen Patti players, blind cards, betting controls, and a coach panel.">
-    <link rel="stylesheet" href="./styles.css">
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Play Flash in the Browser</title>
+    <meta
+      name="description"
+      content="Play a compact browser version of Flash: a simple card game with betting and strategy."
+    />
+    <meta name="author" content="Samir Chowdhury" />
+    <meta name="date" content="2026-05-28" />
+    <meta name="dcterms.created" content="2026-05-28" />
+    <meta name="dcterms.modified" content="2026-05-28" />
+    <link rel="canonical" href="https://samirchowdhury.github.io/flash/" />
+    <link
+      rel="image_src"
+      href="https://samirchowdhury.github.io/flash/docs/assets/screenshots/flash-gameplay-linkedin.jpg"
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Flash" />
+    <meta property="og:title" content="Play Flash in the Browser" />
+    <meta
+      property="og:description"
+      content="Play a compact browser version of Flash: a simple card game with betting and strategy."
+    />
+    <meta property="og:url" content="https://samirchowdhury.github.io/flash/" />
+    <meta
+      property="og:image"
+      content="https://samirchowdhury.github.io/flash/docs/assets/screenshots/flash-gameplay-linkedin.jpg"
+    />
+    <meta
+      property="og:image:secure_url"
+      content="https://samirchowdhury.github.io/flash/docs/assets/screenshots/flash-gameplay-linkedin.jpg"
+    />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="A Flash game table with four players, blind cards, betting controls, and a coach panel."
+    />
+    <meta property="article:author" content="Samir Chowdhury" />
+    <meta property="article:published_time" content="2026-05-28" />
+    <meta property="og:updated_time" content="2026-05-28" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Play Flash in the Browser" />
+    <meta
+      name="twitter:description"
+      content="Play a compact browser version of Flash: a simple card game with betting and strategy."
+    />
+    <meta
+      name="twitter:image"
+      content="https://samirchowdhury.github.io/flash/docs/assets/screenshots/flash-gameplay-linkedin.jpg"
+    />
+    <meta
+      name="twitter:image:alt"
+      content="A Flash game table with four players, blind cards, betting controls, and a coach panel."
+    />
+    <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
     <div class="landscape-gate" role="status" aria-live="polite">
@@ -69,22 +99,70 @@
             </div>
           </div>
           <div id="actions" class="actions"></div>
-          <div class="mobile-panel-tabs" role="tablist" aria-label="Mobile details">
-            <button id="coach-tab" class="mobile-panel-tab active" type="button" role="tab" aria-selected="true" aria-controls="coach-panel" data-panel="coach">Coach</button>
-            <button id="log-tab" class="mobile-panel-tab" type="button" role="tab" aria-selected="false" aria-controls="log-panel" data-panel="log">Log</button>
+          <div
+            class="mobile-panel-tabs"
+            role="tablist"
+            aria-label="Mobile details"
+          >
+            <button
+              id="coach-tab"
+              class="mobile-panel-tab active"
+              type="button"
+              role="tab"
+              aria-selected="true"
+              aria-controls="coach-panel"
+              data-panel="coach"
+            >
+              Coach
+            </button>
+            <button
+              id="log-tab"
+              class="mobile-panel-tab"
+              type="button"
+              role="tab"
+              aria-selected="false"
+              aria-controls="log-panel"
+              data-panel="log"
+            >
+              Log
+            </button>
           </div>
           <div class="mobile-panels">
-            <div id="coach-panel" class="mobile-panel mobile-panel-coach active" role="tabpanel" aria-labelledby="coach-tab">
+            <div
+              id="coach-panel"
+              class="mobile-panel mobile-panel-coach active"
+              role="tabpanel"
+              aria-labelledby="coach-tab"
+            >
               <div class="coach">
                 <div class="coach-header">
-                  <button id="coach-prev" class="coach-nav" type="button" aria-label="Previous coach tip">‹</button>
+                  <button
+                    id="coach-prev"
+                    class="coach-nav"
+                    type="button"
+                    aria-label="Previous coach tip"
+                  >
+                    ‹
+                  </button>
                   <span id="coach-title">Coach</span>
-                  <button id="coach-next" class="coach-nav" type="button" aria-label="Next coach tip">›</button>
+                  <button
+                    id="coach-next"
+                    class="coach-nav"
+                    type="button"
+                    aria-label="Next coach tip"
+                  >
+                    ›
+                  </button>
                 </div>
                 <p id="coach">-</p>
               </div>
             </div>
-            <div id="log-panel" class="mobile-panel mobile-panel-log" role="tabpanel" aria-labelledby="log-tab">
+            <div
+              id="log-panel"
+              class="mobile-panel mobile-panel-log"
+              role="tabpanel"
+              aria-labelledby="log-tab"
+            >
               <div id="log" class="log" aria-live="polite"></div>
             </div>
           </div>
@@ -92,7 +170,11 @@
       </section>
     </main>
 
-    <dialog id="rules-dialog" class="rules-dialog" aria-labelledby="rules-title">
+    <dialog
+      id="rules-dialog"
+      class="rules-dialog"
+      aria-labelledby="rules-title"
+    >
       <form method="dialog">
         <div class="dialog-title">
           <h2 id="rules-title">Flash Rules</h2>
@@ -100,9 +182,23 @@
         </div>
         <section class="rules-card">
           <div class="rules-pager">
-            <button id="rules-prev" class="coach-nav" type="button" aria-label="Previous rules page">‹</button>
+            <button
+              id="rules-prev"
+              class="coach-nav"
+              type="button"
+              aria-label="Previous rules page"
+            >
+              ‹
+            </button>
             <h3 id="rules-page-title">Basics</h3>
-            <button id="rules-next" class="coach-nav" type="button" aria-label="Next rules page">›</button>
+            <button
+              id="rules-next"
+              class="coach-nav"
+              type="button"
+              aria-label="Next rules page"
+            >
+              ›
+            </button>
           </div>
           <p id="rules-page-body"></p>
           <ol id="rules-page-list"></ol>

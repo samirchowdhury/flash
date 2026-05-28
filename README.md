@@ -1,8 +1,8 @@
 # Flash
 
-Flash, also known as Teen Patti, is a three-card vying card game. This repo contains a small browser-playable version with a restrained retro PC card-table look.
+Flash is a three-card betting game. This repo contains a small browser-playable version with a restrained retro PC card-table look.
 
-Primary rules source: [Pagat: Teen Patti](https://www.pagat.com/vying/teen_patti.html).
+Primary rules source: [Pagat](https://www.pagat.com/vying/teen_patti.html).
 
 ## Play Locally
 
@@ -24,7 +24,7 @@ npm test
 
 - Four-player Flash table with one human player and three simple bot players.
 - Finite chip stacks, antes, betting, folding, legal shows, no-reload all-ins, and side-pot payouts.
-- Base Teen Patti hand ranking: trio, straight run, normal run, colour, pair, and high card.
+- Base Flash hand ranking: trio, straight run, normal run, colour, pair, and high card.
 - Special run ordering where `A 2 3` is the highest run, `A K Q` is next, and `2 A K` is not a run.
 - Retro Windows-style card art, beveled controls, and green table layout.
 - Built-in rules dialog and coach panel to help explain betting and hand strength while playing.
